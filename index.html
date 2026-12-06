@@ -47,7 +47,7 @@ body.m{background:#fff}.m .wrap{padding:0;max-width:none;min-height:100vh;min-he
 <div class="stage" id="stage"><div class="phone"><div class="scr" id="scr"><div class="island"></div>
 
 <style>
-#home canvas{position:absolute;inset:0;width:100%;height:100%;filter:blur(3.5px) brightness(.68) saturate(.9)}
+#home canvas{position:absolute;inset:0;width:100%;height:100%}
 .logo{margin:0;font:400 58px/1 Lobster,'Brush Script MT',cursive;color:#1e3a8a;letter-spacing:.01em;user-select:none}
 .tag{margin:4px 0 16px;font-size:13px;font-weight:600;color:rgba(30,58,138,.5);letter-spacing:.01em}
 .glass .hb+.hb{margin-top:10px}
@@ -275,8 +275,8 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearT
 /* snake */
 const cv=$('#snake'),cx=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1);
 cv.width=852*dpr;cv.height=393*dpr;cx.scale(dpr,dpr);
-/* close-up slither: a thick scaled body fills the frame and slides along its own S-curve, like macro footage of a snake crawling past */
-const SW=852,SH=393,BW=290,ROWS=9,GAP=30,SLIDE=22;
+/* brush band: the flat textured blue line from the Figma home screen, moving with the same slow slither (S-curve sway, edge texture sliding along it) */
+const SW=852,SH=393,BW=230,SLIDE=22,JN=2048,JT=Array.from({length:JN*2},()=>Math.random()*2-1);
 let raf=0,t0=performance.now();
 const mix=(a,b,k)=>a.map((v,i)=>Math.round(v+(b[i]-v)*k));
 const DK=[23,52,140],MD=[59,130,246],LT=[191,219,254];
@@ -288,24 +288,12 @@ function bodyPath(t){const P=[];let s=0,px,py;
  return P}
 function at(P,s){let lo=0,hi=P.length-1;while(hi-lo>1){const m=(lo+hi)>>1;P[m].s<s?lo=m:hi=m}const a=P[lo],b=P[hi],k=(s-a.s)/((b.s-a.s)||1);
  return{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,tx:a.tx,ty:a.ty}}
-function drawSnake(t){cx.clearRect(0,0,SW,SH);const P=bodyPath(t),Ls=P[P.length-1].s;
- cx.save();cx.shadowColor='rgba(15,23,42,.35)';cx.shadowBlur=30;cx.shadowOffsetY=14;cx.fillStyle='rgb('+DK+')';cx.beginPath();
- P.forEach((p,i)=>{const X=p.x-p.ty*BW/2,Y=p.y+p.tx*BW/2;i?cx.lineTo(X,Y):cx.moveTo(X,Y)});
- for(let i=P.length-1;i>=0;i--){const p=P[i];cx.lineTo(p.x+p.ty*BW/2,p.y-p.tx*BW/2)}cx.closePath();cx.fill();cx.restore();
- const off=t*SLIDE,sheen=(t*38)%(Ls+600)-300;
- for(let j=ROWS-1;j>=0;j--){const v=-1+(j+.5)*2/ROWS,lat=Math.sin(v*Math.PI/2)*BW/2,fs=Math.cos(v*Math.PI/2);
-  const lit=Math.max(0,Math.cos((v+.35)*1.35)),start=((off+(j%2)*GAP/2)%GAP)-GAP;
-  for(let s=Ls-start;s>-GAP;s-=GAP){const q=at(P,s),nx=-q.ty,ny=q.tx,ox=q.x+nx*lat,oy=q.y+ny*lat;
-   if(ox<-40||ox>SW+40||oy<-40||oy>SH+40)continue;
-   const sh=Math.max(0,1-Math.abs(s-sheen)/140)*.45;
-   const c=mix(mix(DK,MD,Math.min(1,.35+lit*.75)),LT,Math.min(.8,lit*lit*.35+sh*lit));
-   const a=GAP*.82,b=Math.max(3,(BW/ROWS)*.82*fs+1.5);
-   cx.save();cx.translate(ox,oy);cx.rotate(Math.atan2(q.ty,q.tx));
-   cx.beginPath();cx.moveTo(-a,0);cx.lineTo(.15*a,-b);cx.quadraticCurveTo(a,-b*.95,a,0);cx.quadraticCurveTo(a,b*.95,.15*a,b);cx.closePath();
-   cx.fillStyle='rgb('+c+')';cx.fill();cx.lineWidth=1.2;cx.strokeStyle='rgba(15,30,90,.45)';cx.stroke();
-   if(lit>.2){cx.beginPath();cx.moveTo(-.2*a,0);cx.lineTo(.75*a,0);cx.lineWidth=1.4;cx.strokeStyle='rgba(255,255,255,'+(.18*lit+sh*.6).toFixed(3)+')';cx.stroke()}
-   cx.restore()}}
-}
+function drawSnake(t){cx.clearRect(0,0,SW,SH);const P=bodyPath(t),off=t*SLIDE;
+ const J=(p,k)=>{const q=Math.floor((p.s-off)/3.2),i=((q%JN)+JN)%JN;return JT[i+k*JN]*2.8};
+ cx.fillStyle='#3b82f6';cx.beginPath();
+ P.forEach((p,i)=>{const h=BW/2+J(p,0),X=p.x-p.ty*h,Y=p.y+p.tx*h;i?cx.lineTo(X,Y):cx.moveTo(X,Y)});
+ for(let i=P.length-1;i>=0;i--){const p=P[i],h=BW/2+J(p,1);cx.lineTo(p.x+p.ty*h,p.y-p.tx*h)}
+ cx.closePath();cx.fill()}
 function snakeLoop(){cancelAnimationFrame(raf);if(RM){drawSnake(4);return}
  const f=now=>{if(cur!=='home')return;drawSnake((now-t0)/1000);raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
 snakeLoop();
