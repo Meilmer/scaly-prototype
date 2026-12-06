@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scaly Music App Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lobster&family=Noto+Music&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a shipped iOS app, calm and clear, shown in a device on a quiet desk.
+   IDEA: a practice-room flow card deck; scales as cards you rate like flashcards.
+   PICTURE: the landscape iPhone itself, with a brush-stroke blue band snaking across Home.
+   COLOUR and TYPE: Figma final palette, blue #3B82F6, slate greys, rating reds/ambers/greens; Inter.
+   LAYOUT: device centred, title above, short how-to below. */
+:root{color-scheme:light dark;--bg:light-dark(#eceef2,#121417);--ink:light-dark(#1f2937,#e5e7eb);--mut:light-dark(#6b7280,#9ca3af)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0}
+button:focus-visible,input:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1000px;margin:0 auto;padding:clamp(20px,4vw,48px) 16px;text-align:center}
+.title{font:400 clamp(44px,6vw,64px)/1 Lobster,Georgia,serif;color:#2563eb;margin:0 0 8px}
+.sub{color:var(--mut);margin:0 auto 28px;max-width:52ch;font-size:17px;text-wrap:balance}
+.turn{display:none;color:#6b7280;font-size:14px;margin:16px 0 0}
+.stage{position:relative;width:100%;height:calc(433px*var(--k,1))}
+.phone{position:absolute;left:50%;top:0;width:892px;height:433px;transform-origin:top center;transform:translateX(-50%) scale(var(--k,1));background:#0b0b0c;border-radius:64px;padding:20px;box-shadow:0 30px 60px -20px #0007,inset 0 0 0 2px #2a2a2e}
+/* on a phone: just the app screen, filling the viewport */
+body.m{background:#fff}.m .wrap{padding:0;max-width:none;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center}
+.m .title,.m .sub{display:none}.m .phone{width:852px;height:393px;padding:0;border-radius:0;background:none;box-shadow:none}.m .scr{border-radius:0}.m .island{display:none}
+@media (orientation:portrait){.m .turn{display:block}}
+.scr{position:relative;width:852px;height:393px;background:#fff;border-radius:46px;overflow:hidden;color:#111827;font-family:Inter,system-ui,sans-serif}
+.island{position:absolute;left:16px;top:118px;width:38px;height:138px;border-radius:20px;background:#000;z-index:50}
+.view{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .28s ease,transform .28s ease;transform:translateX(14px)}
+.view.on{opacity:1;pointer-events:auto;transform:none}
+.note{color:var(--mut);font-size:14px;margin-top:18px;text-align:center}
+.hint{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;color:var(--mut);font-size:14px;margin-top:20px}
+.hint b{color:var(--ink);font-weight:600}
+</style>
+<div class="wrap">
+<h1 class="title">Scaly</h1>
+<p class="sub">Build your own scale practice flows, rate how each scale went, and let practice adapt to what you find hard.</p>
+<div class="stage" id="stage"><div class="phone"><div class="scr" id="scr"><div class="island"></div>
+
+<style>
+#home canvas{position:absolute;inset:0;width:100%;height:100%;filter:blur(3.5px) brightness(.68) saturate(.9)}
+.logo{margin:0;font:400 58px/1 Lobster,'Brush Script MT',cursive;color:#1e3a8a;letter-spacing:.01em;user-select:none}
+.tag{margin:4px 0 16px;font-size:13px;font-weight:600;color:rgba(30,58,138,.5);letter-spacing:.01em}
+.glass .hb+.hb{margin-top:10px}
+.glass{display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 46px 24px;border-radius:32px;background:linear-gradient(160deg,rgba(255,255,255,.42),rgba(255,255,255,.16));-webkit-backdrop-filter:blur(20px) saturate(1.7);backdrop-filter:blur(20px) saturate(1.7);border:1px solid rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.25),0 24px 48px -20px rgba(15,23,42,.55)}
+.hbtns{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.hb{width:200px;height:56px;border-radius:15px;background:#fff;color:#0f172a;font-size:20px;font-weight:700;letter-spacing:-.01em;box-shadow:0 0 0 2px #fff,0 3px 0 #cbd5e1,0 16px 30px -8px #0f172acc;transition:transform .18s,box-shadow .18s,color .18s}
+.hb:hover{transform:translateY(-3px);color:#2563eb;box-shadow:0 0 0 3px #bfdbfe,0 4px 0 #cbd5e1,0 22px 36px -8px #0f172acc}.hb:active{transform:translateY(1px) scale(.98);box-shadow:0 0 0 2px #fff,0 1px 0 #cbd5e1,0 8px 16px -6px #0f172acc}
+</style>
+<section class="view on" id="home">
+<canvas id="snake" width="852" height="393" aria-hidden="true"></canvas>
+
+<div class="hbtns"><div class="glass"><h1 class="logo">Scaly</h1><p class="tag">Practise every scale, one flow at a time</p><button class="hb" data-go="create">Create Flow</button><button class="hb" data-go="lib">Flow Library</button></div></div>
+</section>
+
+<style>
+.top{position:absolute;left:110px;right:110px;top:20px;text-align:center;pointer-events:none}
+.top h2{margin:0;font-size:20px;font-weight:600;line-height:1.3}
+.top p{margin:2px 0 0;font-size:15px;color:#6b7280;font-weight:500}
+.ic{position:absolute;top:26px;width:48px;height:48px;display:grid;place-items:center;background:none;border-radius:12px;color:#111827}
+.ic:hover{background:#f3f4f6}.ic svg{width:34px;height:34px}
+.ic.l{left:40px}.ic.r{right:36px}
+.body{position:absolute;left:90px;right:90px;top:100px;bottom:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px}
+.row{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+.ch{min-width:142px;height:48px;padding:0 18px;border-radius:12px;background:#e5e7eb;color:#6b7280;font-size:16px;font-weight:600;transition:background .15s,color .15s,transform .1s}
+.ch.sel{background:#3b82f6;color:#fff}.ch:active{transform:scale(.95)}
+.ch.sq{min-width:0;width:56px;height:48px;padding:0}
+.all{height:48px;width:142px;border-radius:12px;background:#e5e7eb;color:#6b7280;font-weight:600}
+.all.sel{background:#1f2937;color:#fff}
+.dots{position:absolute;left:0;right:0;bottom:26px;display:flex;justify-content:center;gap:8px}
+.dots i{width:10px;height:10px;border-radius:50%;background:#e5e7eb;transition:background .2s}.dots i.on{background:#9ca3af}
+.notes{display:grid;grid-template-columns:repeat(7,56px);grid-template-rows:48px 48px;gap:22px 30px;align-items:center}
+.notes .c{grid-row:1/3;grid-column:1}.notes .fs{grid-row:1/3;grid-column:7}
+.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.toggle{display:flex;align-items:center;gap:10px;font-weight:600;color:#6b7280}
+.sw{width:44px;height:24px;border-radius:12px;background:#d1d5db;position:relative}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s}
+.sw.on{background:#3b82f6}.sw.on::after{left:23px}
+.bpms{display:flex;gap:40px;height:74px;align-items:end}
+.bpm{text-align:center;color:#6b7280;font-size:13px;font-weight:600}
+.bpm b{display:block;background:#3b82f6;color:#fff;font-size:28px;border-radius:12px;padding:4px 14px;min-width:78px;margin-top:2px}
+.track{position:relative;width:560px;height:28px;touch-action:none}
+.track::before{content:"";position:absolute;left:0;right:0;top:12px;height:4px;border-radius:2px;background:#e5e7eb}
+.fill{position:absolute;top:12px;height:4px;background:#64748b;border-radius:2px}
+.th{position:absolute;top:0;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:#0f172a;cursor:grab;touch-action:none}
+.marks{display:flex;justify-content:space-between;width:600px}
+.marks button{background:none;text-align:center;color:#6b7280;font-weight:600;font-size:15px;line-height:1.2;padding:4px 8px;border-radius:8px}
+.marks button:hover{background:#f3f4f6}.marks small{display:block;font-size:11px;font-weight:500}
+.rng{position:relative;width:420px;height:230px;background:#e5e7eb;touch-action:none}
+.rng::before,.rng::after{content:"";position:absolute;top:0;bottom:0;width:2px;background:#111827}
+.rng::before{left:0}.rng::after{right:0}
+.rng svg{position:absolute;inset:0}
+.hd{position:absolute;width:50px;height:36px;cursor:ns-resize;touch-action:none}
+.hd.lo{left:-26px}.hd.hi{right:-26px}
+.rlab{font-size:14px;color:#6b7280;font-weight:600}.rlab b{color:#3b82f6}
+.rh{display:flex;flex-direction:column;gap:6px;width:100%;align-self:stretch;max-height:232px;overflow:auto;padding-right:6px;scrollbar-width:thin;scrollbar-color:#9ca3af transparent}
+.rsv{flex:1;height:64px;min-width:0}.rsv svg{display:block;width:100%;height:100%}
+.all.mini{position:absolute;right:-50px;bottom:-50px;width:auto;height:34px;padding:0 14px;font-size:14px;z-index:2}
+.ro{display:flex;align-items:center;gap:14px;flex:none;background:none;padding:2px 10px;border-radius:12px;text-align:left}
+.ro .rad{width:22px;height:22px;flex:none;border-radius:50%;border:2.5px solid #9ca3af}
+.ro.sel{background:#eff6ff}.ro.sel .rad{border-color:#3b82f6;background:radial-gradient(#3b82f6 45%,#fff 50%)}
+.ro span{font-size:13px;font-weight:600;color:#6b7280;width:118px;flex:none;line-height:1.25}
+.name{width:300px;height:52px;border-radius:12px;border:0;background:#e5e7eb;font:600 24px Inter,sans-serif;padding:0 16px;color:#111827}
+.name::placeholder{color:#9ca3af}
+.sum{font-size:14px;color:#6b7280;text-align:center;max-width:520px}
+.veil{position:absolute;inset:0;background:#11182766;display:grid;place-items:center;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+.veil.on{opacity:1;pointer-events:auto}
+.pop{width:424px;background:#f3f4f6;border-radius:24px;padding:28px;text-align:center;font-weight:600;font-size:17px;box-shadow:0 20px 40px -10px #0006}
+.pop .row{margin-top:22px}.pop button{width:150px;height:50px;border-radius:12px;font-weight:600;font-size:16px}
+.no{background:#e5e7eb;color:#6b7280}.yes{background:#3b82f6;color:#fff}
+</style>
+<section class="view" id="create">
+<button class="ic l" id="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M20 12H4m6-6-6 6 6 6"/></svg></button>
+<button class="ic r" id="next" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+<div class="top"><h2 id="st"></h2><p id="sp"></p></div>
+<div class="body" id="sb"></div>
+<div class="dots" id="dots"></div>
+<div class="veil" id="veil"><div class="pop">Would you like to set this as<br>your default range?<div class="row"><button class="no" id="pno">No thanks</button><button class="yes" id="pyes">Set as default</button></div></div></div>
+</section>
+
+<style>
+#lib .head{position:absolute;left:0;right:0;top:0;height:72px;background:linear-gradient(90deg,#a9b8d2,#7aa7f0)}
+.tabs{position:absolute;right:66px;top:26px;display:flex;gap:34px}
+.cta{position:absolute;left:100px;top:15px;height:42px;padding:0 18px 0 14px;border-radius:12px;background:#2563eb;color:#fff;font-weight:600;font-size:16px;display:flex;align-items:center;gap:6px;box-shadow:0 0 0 2px rgba(255,255,255,.7),0 8px 18px -8px #1e3a8a;transition:background .15s,transform .15s}
+.cta svg{width:20px;height:20px}
+@media (hover:hover){.cta:hover{background:#1d4ed8;transform:translateY(-1px)}}
+.cta:active{transform:scale(.97)}
+.tab{width:158px;height:46px;border-radius:14px 14px 0 0;background:#e5e7eb;color:#6b7280;font-weight:600;font-size:16px}
+.tab.on{background:#fff}
+.lst{position:absolute;left:70px;right:40px;top:72px;bottom:0;overflow:auto;padding:18px 24px 24px 0;display:grid;grid-template-columns:1fr 1fr;gap:18px;align-content:start;scrollbar-width:thin;scrollbar-color:#9ca3af transparent}
+.card{background:#f3f4f6;border-radius:18px;padding:14px 16px;position:relative}
+.card h3{margin:0 40px 8px 0;font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:26px;background:#e5e7eb;border-radius:4px;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:#93c5fd}
+.bar span{position:relative;font-weight:600;font-size:15px;padding-left:8px;line-height:26px}
+.card .row{margin-top:10px;gap:12px;flex-wrap:nowrap}
+.card .row button{flex:1;height:44px;border-radius:12px;font-weight:600}
+.play{background:#3b82f6;color:#fff}.edit{background:#e5e7eb;color:#6b7280}
+.star{position:absolute;right:12px;top:10px;width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;color:#9ca3af}
+.star.on{color:#f59e0b}.star svg{width:20px;height:20px}
+.empty{grid-column:1/-1;text-align:center;color:#6b7280;padding:60px 0;font-weight:500}
+.toast{position:absolute;left:50%;top:14px;transform:translate(-50%,-20px);background:#111827;color:#fff;padding:10px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;transition:.3s;z-index:30}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<section class="view" id="lib">
+<div class="head"></div>
+<button class="ic l" style="top:12px" data-go="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M20 12H4m6-6-6 6 6 6"/></svg></button>
+<button class="cta" data-go="create"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Create Flow</button>
+<div class="tabs"><button class="tab" data-tab="saved">Saved Flows</button><button class="tab on" data-tab="pre">Premade Flows</button></div>
+<div class="lst" id="lst"></div>
+</section>
+
+<style>
+.ptop.gone{opacity:0}
+.ptop{transition:opacity .4s;position:absolute;top:12px;left:110px;right:110px;pointer-events:none;text-align:center;font-size:15px;font-weight:600;color:#9ca3af}
+.pc{position:absolute;left:108px;right:112px;top:42px;height:218px;overflow:hidden;background:#f3f4f6;border-radius:12px;padding:12px 22px;display:grid;grid-template-columns:96px 1fr 1fr;grid-template-rows:auto 52px auto 1fr;column-gap:36px}
+.lbl{font-size:14px;font-weight:600;color:#9ca3af;margin-bottom:4px}
+.stbox{grid-row:1/5;display:flex;flex-direction:column;min-height:0}
+.stbox div:last-child{flex:1;min-height:0;background:#e5e7eb;border-radius:8px}
+/* every score box clips and fits its svg, whatever the scale's size */
+#pstart,#prh,#pfull{position:relative;overflow:hidden;min-height:0}
+#pstart>svg,#prh>svg,#pfull>svg{position:absolute;left:8px;top:8px;width:calc(100% - 16px);height:calc(100% - 16px)}
+.val{background:#e5e7eb;border-radius:10px;display:grid;place-items:center;font-size:20px;font-weight:600}
+.rbox{grid-column:2/4;background:#e5e7eb;border-radius:10px;margin-top:0}
+.full{grid-column:1/-1;grid-row:1/-1;background:#e5e7eb;border-radius:8px;display:none}
+.pc.nt>*{display:none}.pc.nt .full{display:block}
+.tools{position:absolute;right:22px;top:76px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.tool{background:none;display:flex;flex-direction:column;align-items:center;color:#9ca3af;font-size:14px;font-weight:600;width:64px}
+.tool i{width:40px;height:40px;border-radius:50%;background:#e5e7eb;display:grid;place-items:center;color:#374151;margin-bottom:2px;transition:background .2s}
+.tool i svg{width:26px;height:26px}
+.tool.on{color:#3b82f6}.tool.on i{background:#3b82f6;color:#fff}
+.tool.beat i{transform:scale(1.12)}
+.rates{position:absolute;left:118px;right:120px;bottom:30px;display:flex;justify-content:space-between}
+.rate{width:78px;height:78px;border-radius:50%;color:#fff;font-weight:600;font-size:16px;transition:transform .12s}
+.rate:hover{transform:scale(1.06)}.rate:active{transform:scale(.94)}
+.prog{position:absolute;left:118px;right:120px;bottom:12px;height:5px;border-radius:3px;background:#e5e7eb;overflow:hidden}
+.prog i{position:absolute;inset:0 auto 0 0;background:#3b82f6;border-radius:3px;transition:width .4s ease}
+.cnt{position:absolute;left:40px;bottom:8px;font-size:13px;font-weight:600;color:#9ca3af}
+.done{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+.msg{background:#f3f4f6;border-radius:28px;padding:16px 26px;text-align:center;width:330px}
+.msg h2{margin:0;font-size:20px}.msg p{margin:4px 0 0;color:#9ca3af;font-weight:500;font-size:15px;line-height:1.25}
+.done .bar{width:340px;height:40px}.done .bar span{line-height:40px;font-size:17px}
+.done .row button{width:150px;height:50px;border-radius:12px;font-weight:600;font-size:16px}
+/* hover states */
+.ch,.all,.ro,.tab,.play,.edit,.star,.no,.yes,.tool i,.th,.sw,.name,.hd,.ic,.marks button,.card{transition:background .15s,color .15s,transform .15s,box-shadow .15s}
+@media (hover:hover){
+.ic:hover{background:#eef2ff;color:#2563eb}
+.ch:hover{background:#d1d5db;color:#374151;transform:translateY(-2px)}.ch.sel:hover{background:#2563eb;color:#fff}
+.all:hover{background:#d1d5db;color:#374151}.all.sel:hover{background:#334155;color:#fff}
+.ro:hover{background:#f3f4f6}.ro.sel:hover{background:#dbeafe}.ro:hover .rad{border-color:#3b82f6}
+.sw:hover{box-shadow:0 0 0 4px #dbeafe}
+.th:hover{transform:scale(1.15);box-shadow:0 0 0 6px #3b82f633}
+.hd:hover{transform:scale(1.12)}
+.marks button:hover{color:#2563eb;background:#eff6ff}
+.name:hover{background:#dde1e7}
+.no:hover{background:#d1d5db;color:#374151}.yes:hover,.play:hover{background:#2563eb;box-shadow:0 6px 14px -6px #2563eb}
+.edit:hover{background:#d1d5db;color:#374151}
+.tab:hover{color:#111827}.tab:not(.on):hover{background:#f3f4f6}
+.star:hover{color:#f59e0b;transform:scale(1.1)}
+.card:hover{box-shadow:0 10px 22px -12px #0f172a55;transform:translateY(-2px)}
+.tool:hover{color:#3b82f6}.tool:hover i{background:#dbeafe;color:#2563eb}.tool.on:hover i{background:#2563eb;color:#fff}
+.rate:hover{box-shadow:0 8px 18px -6px #0f172a77}
+}
+</style>
+<section class="view" id="play">
+<button class="ic l" data-go="lib" aria-label="Back to library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M20 12H4m6-6-6 6 6 6"/></svg></button>
+<div class="ptop">After playing the scale, mark how challenging it was below</div>
+<div class="pc" id="pc">
+<div class="stbox"><div class="lbl">Start</div><div id="pstart"></div></div>
+<div><div class="lbl">Note</div></div><div><div class="lbl">Octave</div></div>
+<div class="val" id="pnote"></div><div class="val" id="poct"></div>
+<div class="lbl" style="grid-column:2/4;margin-top:10px">Rhythm and Articulation</div>
+<div class="rbox" id="prh"></div>
+<div class="full" id="pfull"></div>
+</div>
+<div class="tools">
+<button class="tool" id="tNote"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></i>note</button>
+<button class="tool" id="tMetro"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M9 3h6l4 18H5z"/><path d="M12 16l5-9"/></svg></i>metro</button>
+<button class="tool" id="tDrone"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 12c2 0 2-7 4-7s2 14 4 14 2-14 4-14 2 14 4 14 2-7 4-7"/></svg></i>drone</button>
+</div>
+<div class="prog" role="progressbar" aria-label="Flow progress"><i id="pbar"></i></div>
+<div class="rates">
+<button class="rate" style="background:#9ca3af" data-r="0">Again</button>
+<button class="rate" style="background:#ef4444" data-r="1">Hard</button>
+<button class="rate" style="background:#fbbf24" data-r="2">Good</button>
+<button class="rate" style="background:#10b981" data-r="3">Easy</button>
+</div>
+<div class="cnt" id="cnt"></div>
+<style>
+.fb{position:absolute;z-index:25;left:50%;top:150px;transform:translate(-50%,0);min-width:250px;padding:18px 48px 18px 26px;border-radius:20px;font-size:21px;font-weight:700;text-align:center;box-shadow:0 18px 36px -12px #0f172a99;opacity:0;pointer-events:none;cursor:pointer}
+.fb.show{animation:fbIn .9s cubic-bezier(.2,1.4,.4,1) forwards,fbUp .7s ease-in 1.4s forwards;pointer-events:auto}
+.fb.bye{animation:fbUp .35s ease-in forwards}
+@keyframes fbIn{0%{opacity:0;transform:translate(calc(-50% + var(--dx)),120px) scale(.35)}45%{opacity:1;transform:translate(-50%,-6px) scale(1.06)}100%{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes fbUp{to{opacity:0;transform:translate(-50%,-90px) scale(.96)}}
+.fb .x{position:absolute;right:10px;top:50%;margin-top:-16px;width:32px;height:32px;border-radius:50%;background:#ffffff33;color:inherit;font-size:20px;line-height:1}
+.fb .x:hover{background:#ffffff66}
+</style>
+
+</section>
+<section class="view" id="done"><div class="done">
+<div class="msg"><h2>Nice job!</h2><p>You have finished the flow, you can check your confidence score below. Take a break and keep practicing!</p></div>
+<div class="bar"><i id="dbar"></i><span id="dpct"></span></div>
+<div class="row"><button class="no" id="restart">Restart Flow</button><button class="yes" data-go="home">Home</button></div>
+</div></section>
+<div class="fb" id="fb" role="status"><b id="fbt"></b><button class="x" id="fbx" aria-label="Close">×</button></div>
+<div class="toast" id="toast"></div>
+</div></div></div>
+<p class="turn">Turn your phone sideways for the full view</p>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* fit phone to width */
+const stage=$('#stage');
+const fit=()=>{const m=innerWidth<700||innerHeight<500;document.body.classList.toggle('m',m);stage.style.setProperty('--k',m?Math.min(innerWidth/852,innerHeight/393):Math.min(1,stage.clientWidth/900));stage.style.height=m?`${393*Math.min(innerWidth/852,innerHeight/393)}px`:''};addEventListener('resize',fit);
+const ro=new ResizeObserver(fit);ro.observe(stage);fit();
+
+/* views */
+let cur='home';
+function go(v){if(v==='create'){draft=blank();step=0;renderStep()}if(v==='lib')renderLib();stopAudio();$$('.view').forEach(e=>e.classList.toggle('on',e.id===v));cur=v;if(v==='home')snakeLoop()}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(g.dataset.go)});
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)};
+
+/* snake */
+const cv=$('#snake'),cx=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1);
+cv.width=852*dpr;cv.height=393*dpr;cx.scale(dpr,dpr);
+/* close-up slither: a thick scaled body fills the frame and slides along its own S-curve, like macro footage of a snake crawling past */
+const SW=852,SH=393,BW=290,ROWS=9,GAP=30,SLIDE=22;
+let raf=0,t0=performance.now();
+const mix=(a,b,k)=>a.map((v,i)=>Math.round(v+(b[i]-v)*k));
+const DK=[23,52,140],MD=[59,130,246],LT=[191,219,254];
+function bodyPath(t){const P=[];let s=0,px,py;
+ for(let x=-160;x<=SW+160;x+=4){const u=x/SW;
+  const y=SH*.52+58*Math.sin(u*4.4+t*.16)+16*Math.sin(u*9.1-t*.23);
+  if(px!==undefined)s+=Math.hypot(x-px,y-py);P.push({x,y,s});px=x;py=y}
+ for(let i=0;i<P.length;i++){const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy);P[i].tx=dx/l;P[i].ty=dy/l}
+ return P}
+function at(P,s){let lo=0,hi=P.length-1;while(hi-lo>1){const m=(lo+hi)>>1;P[m].s<s?lo=m:hi=m}const a=P[lo],b=P[hi],k=(s-a.s)/((b.s-a.s)||1);
+ return{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,tx:a.tx,ty:a.ty}}
+function drawSnake(t){cx.clearRect(0,0,SW,SH);const P=bodyPath(t),Ls=P[P.length-1].s;
+ cx.save();cx.shadowColor='rgba(15,23,42,.35)';cx.shadowBlur=30;cx.shadowOffsetY=14;cx.fillStyle='rgb('+DK+')';cx.beginPath();
+ P.forEach((p,i)=>{const X=p.x-p.ty*BW/2,Y=p.y+p.tx*BW/2;i?cx.lineTo(X,Y):cx.moveTo(X,Y)});
+ for(let i=P.length-1;i>=0;i--){const p=P[i];cx.lineTo(p.x+p.ty*BW/2,p.y-p.tx*BW/2)}cx.closePath();cx.fill();cx.restore();
+ const off=t*SLIDE,sheen=(t*38)%(Ls+600)-300;
+ for(let j=ROWS-1;j>=0;j--){const v=-1+(j+.5)*2/ROWS,lat=Math.sin(v*Math.PI/2)*BW/2,fs=Math.cos(v*Math.PI/2);
+  const lit=Math.max(0,Math.cos((v+.35)*1.35)),start=((off+(j%2)*GAP/2)%GAP)-GAP;
+  for(let s=Ls-start;s>-GAP;s-=GAP){const q=at(P,s),nx=-q.ty,ny=q.tx,ox=q.x+nx*lat,oy=q.y+ny*lat;
+   if(ox<-40||ox>SW+40||oy<-40||oy>SH+40)continue;
+   const sh=Math.max(0,1-Math.abs(s-sheen)/140)*.45;
+   const c=mix(mix(DK,MD,Math.min(1,.35+lit*.75)),LT,Math.min(.8,lit*lit*.35+sh*lit));
+   const a=GAP*.82,b=Math.max(3,(BW/ROWS)*.82*fs+1.5);
+   cx.save();cx.translate(ox,oy);cx.rotate(Math.atan2(q.ty,q.tx));
+   cx.beginPath();cx.moveTo(-a,0);cx.lineTo(.15*a,-b);cx.quadraticCurveTo(a,-b*.95,a,0);cx.quadraticCurveTo(a,b*.95,.15*a,b);cx.closePath();
+   cx.fillStyle='rgb('+c+')';cx.fill();cx.lineWidth=1.2;cx.strokeStyle='rgba(15,30,90,.45)';cx.stroke();
+   if(lit>.2){cx.beginPath();cx.moveTo(-.2*a,0);cx.lineTo(.75*a,0);cx.lineWidth=1.4;cx.strokeStyle='rgba(255,255,255,'+(.18*lit+sh*.6).toFixed(3)+')';cx.stroke()}
+   cx.restore()}}
+}
+function snakeLoop(){cancelAnimationFrame(raf);if(RM){drawSnake(4);return}
+ const f=now=>{if(cur!=='home')return;drawSnake((now-t0)/1000);raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
+snakeLoop();
+
+/* music theory */
+const NOTES=['C','G','D','A','E','B','F','B♭','E♭','A♭','D♭/C♯','F♯/G♭'];
+const SPELL={'C':['C',0,0],'G':['G',4,7],'D':['D',1,2],'A':['A',5,9],'E':['E',2,4],'B':['B',6,11],'F':['F',3,5],'B♭':['B♭',6,10],'E♭':['E♭',2,3],'A♭':['A♭',5,8],'D♭/C♯':['D♭',1,1],'F♯/G♭':['F♯',3,6]};
+const NAT=[0,2,4,5,7,9,11],LET='CDEFGAB';
+const MODES={'Major':[0,2,4,5,7,9,11],'Natural Minor':[0,2,3,5,7,8,10],'Harmonic Minor':[0,2,3,5,7,8,11],'Melodic Minor':[0,2,3,5,7,9,11]};
+const ACC={'-2':'𝄫','-1':'♭','0':'','1':'♯','2':'𝄪'};
+function scale(tonic,mode,oct,clef){const[,L,pc]=SPELL[tonic];const base=clef==='Bass Clef'?(L>=3?2:3):4;const out=[];
+ for(let i=0;i<=7*oct;i++){const d=i%7,o=Math.floor(i/7),l=(L+d)%7,lo=base+o+Math.floor((L+d)/7);const tgt=(pc+MODES[mode][d])%12;let a=((tgt-NAT[l]+18)%12)-6;out.push({s:lo*7+l,a,f:440*2**(((lo+1)*12+NAT[l]+a-69)/12)})}return out}
+const label=s=>LET[((s%7)+7)%7]+Math.floor(s/7);
+/* staff svg: notes [{s,a}], bottom line step */
+/* staff: wraps long scales onto extra lines and fits its viewBox to every note, ledger line, stem and slur, so the whole score always shows */
+function staff(notes,{w=400,clef='Treble Clef',slur=false,stac=false,beam=false,pad=56,per=0}={}){
+ const bot=clef==='Bass Clef'?2*7+4:4*7+2,sp=8,mid=bot+4,flag=beam||stac||slur,ST=26,K='#111827';
+ const lines=[];const n0=per||notes.length;for(let i=0;i<notes.length;i+=n0)lines.push(notes.slice(i,i+n0));
+ let out='',top=0,minAll=1e9,maxAll=-1e9;
+ lines.forEach(ln=>{const y=s=>-(s-bot)*sp/2;let g='',mn=y(bot+8)-4,mx=y(bot)+4;
+  for(let i=0;i<5;i++)g+=`<line x1="6" x2="${w-6}" y1="${y(bot+i*2)}" y2="${y(bot+i*2)}" stroke="${K}"/>`;
+  g+=`<text x="8" y="${clef==='Bass Clef'?y(bot+6)+2:y(bot+2)+12}" font-family="Noto Music,Segoe UI Symbol,Apple Symbols,serif" font-size="${clef==='Bass Clef'?34:44}">${clef==='Bass Clef'?'𝄢':'𝄞'}</text>`;
+  mn=Math.min(mn,clef==='Bass Clef'?y(bot+8)-6:y(bot+2)-46);mx=Math.max(mx,clef==='Bass Clef'?y(bot)+6:y(bot+2)+20);
+  const dx=ln.length>1?Math.min(48,(w-pad-14)/(ln.length-.4)):0,X=[];
+  const dirs=ln.map((n,i)=>{const pr=beam?ln[i-i%2]:n,nx=beam?(ln[i-i%2+1]||pr):n;return (pr.s+nx.s)/2>=mid?1:-1});
+  ln.forEach((n,i)=>{const x=pad+i*dx+(ln.length===1?(w-pad)/2-10:0),yy=y(n.s),d=dirs[i];X.push(x);
+   for(let l=bot-2;l>=n.s;l-=2)g+=`<line x1="${x-9}" x2="${x+9}" y1="${y(l)}" y2="${y(l)}" stroke="${K}"/>`;
+   for(let l=bot+10;l<=n.s;l+=2)g+=`<line x1="${x-9}" x2="${x+9}" y1="${y(l)}" y2="${y(l)}" stroke="${K}"/>`;
+   if(n.a)g+=`<text x="${x-15}" y="${yy+5}" font-size="14" font-family="Noto Music,serif" fill="${K}" style="font-variant-emoji:text">${ACC[n.a]}︎</text>`;
+   if(flag){const sx=d>0?x-4.4:x+4.4;g+=`<ellipse cx="${x}" cy="${yy}" rx="5" ry="3.8" transform="rotate(-20 ${x} ${yy})"/><line x1="${sx}" x2="${sx}" y1="${yy}" y2="${yy+d*ST}" stroke="${K}" stroke-width="1.3"/>`;
+    if(beam&&i%2===1){const px=X[i-1],py=y(ln[i-1].s);g+=`<line x1="${d>0?px-4.4:px+4.4}" x2="${sx}" y1="${py+d*ST}" y2="${yy+d*ST}" stroke="${K}" stroke-width="4"/>`}
+    mn=Math.min(mn,yy+(d<0?-ST-3:-6));mx=Math.max(mx,yy+(d>0?ST+3:6))}
+   else{g+=`<ellipse cx="${x}" cy="${yy}" rx="6.5" ry="4.5" fill="none" stroke="${K}" stroke-width="2.4"/>`;mn=Math.min(mn,yy-7);mx=Math.max(mx,yy+7)}
+   if(stac){const sy=yy-dirs[i]*9;g+=`<circle cx="${x}" cy="${sy}" r="1.7"/>`}});
+  if(slur&&ln.length>1){const t=mn-6;g+=`<path d="M${X[0]} ${t+8} Q${(X[0]+X[X.length-1])/2} ${t-16} ${X[X.length-1]} ${t+8}" fill="none" stroke="${K}" stroke-width="1.4"/>`;mn=t-10}
+  out+=`<g transform="translate(0 ${top-mn})">${g}</g>`;top+=mx-mn+14});
+ return `<svg viewBox="0 -4 ${w} ${top}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" fill="${K}">${out}</svg>`}
+/* rhythm and articulation patterns: original sample patterns, one line each, over the first octave of the scale */
+const up=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i),dn=(a,b)=>Array.from({length:a-b+1},(_,i)=>a-i),rep=(arr,n)=>Array(n).fill(arr).flat();
+const O8=up(0,7),O9=up(0,8),ALL=n=>up(0,n-1);
+const PATS=[
+ {n:'Even eighths',d:rep([8],8),g:[4,4],p:O8},
+ {n:'Slurred pairs',d:rep([8],8),g:[4,4],p:O8,sl:[[0,1],[2,3],[4,5],[6,7]]},
+ {n:'Staccato eighths',d:rep([8],8),g:[4,4],p:O8,st:ALL(8)},
+ {n:'Off-beat accents',d:rep([8],8),g:[4,4],p:O8,ac:[1,3,5,7]},
+ {n:'Long tones',d:rep([4],8),g:rep([1],8),p:O8,sl:[[0,7]]},
+ {n:'Quarter and two eighths',d:[4,8,8,4,8,8,4,4],g:[1,2,1,2,1,1],p:O8,sl:[[1,2],[4,5]]},
+ {n:'Dotted eighths',d:rep(['8.',16],4),g:[2,2,2,2],p:O8},
+ {n:'Snap rhythm',d:rep([16,'8.'],4),g:[2,2,2,2],p:O8,sl:[[0,1],[2,3],[4,5],[6,7]]},
+ {n:'Legato fours',d:rep([16],8),g:[4,4],p:O8,sl:[[0,3],[4,7]]},
+ {n:'Slur two, tongue two',d:rep([16],8),g:[4,4],p:O8,sl:[[0,1],[4,5]]},
+ {n:'Tongue two, slur two',d:rep([16],8),g:[4,4],p:O8,sl:[[2,3],[6,7]]},
+ {n:'Accented fours',d:rep([16],8),g:[4,4],p:O8,ac:[0,4]},
+ {n:'Sixteenths and an eighth',d:rep([16,16,8],3),g:[3,3,3],p:O9,sl:[[0,1],[3,4],[6,7]]},
+ {n:'Staccato triplets',d:rep([12],9),g:[3,3,3],p:O9,tri:1,st:ALL(9),ac:[0,3,6]},
+ {n:'Up and back',d:rep([8],8).concat(rep([8],7)),g:[4,4,4,3],p:[...O8,...dn(6,0)],sl:[[0,7]],st:up(8,14)}];
+const PATN=PATS.map((_,i)=>i);
+function deg(tonic,mode,clef,d){const[,L,pc]=SPELL[tonic],base=clef==='Bass Clef'?(L>=3?2:3):4,ix=L+d,l=((ix%7)+7)%7,o=base+Math.floor(ix/7),md=((d%7)+7)%7;
+ const tgt=(((pc+MODES[mode][md])%12)+12)%12;return{s:o*7+l,a:((tgt-NAT[l]+18)%12)-6}}
+function patSVG(pi,tonic='C',mode='Major',clef='Treble Clef',al='xMinYMid'){const P=PATS[pi%PATS.length],K='#111827',has=(k,i)=>(P[k]||[]).includes(i);
+ const N=P.p.map(d=>deg(tonic,mode,clef,d)),D=P.d.map(String),bot=clef==='Bass Clef'?18:30,mid=bot+4,y=s=>-(s-bot)*4,W={'4':28,'8':21,'8.':25,'16':14,'12':17},ST=25;
+ let g='',x=44,X=[],mn=y(bot+8)-4,mx=y(bot)+4;const grp=[];let k=0;P.g.forEach(n=>{grp.push(up(k,k+n-1));k+=n});
+ grp.forEach(G=>{G.forEach(i=>{if(N[i].a)x+=8;X[i]=x;x+=W[D[i]]});x+=5});const w=x+4;
+ for(let i=0;i<5;i++)g+=`<line x1="0" x2="${w}" y1="${y(bot+i*2)}" y2="${y(bot+i*2)}" stroke="${K}" stroke-width=".9"/>`;
+ g+=`<text x="2" y="${clef==='Bass Clef'?y(bot+6)+2:y(bot+2)+12}" font-family="Noto Music,Segoe UI Symbol,Apple Symbols,serif" font-size="${clef==='Bass Clef'?34:44}">${clef==='Bass Clef'?'𝄢':'𝄞'}</text>`;
+ mn=Math.min(mn,clef==='Bass Clef'?y(bot+8)-6:y(bot+2)-46);mx=Math.max(mx,clef==='Bass Clef'?y(bot)+6:y(bot+2)+20);
+ const dirOf=[];
+ grp.forEach(G=>{const av=G.reduce((a,i)=>a+N[i].s,0)/G.length,d=av>=mid?1:-1;G.forEach(i=>dirOf[i]=d);
+  const sx=i=>X[i]+(d<0?4.6:-4.6),a=G[0],b=G[G.length-1];let y1=y(N[a].s)+d*ST,y2=y(N[b].s)+d*ST;
+  let sl=G.length>1?(y2-y1)/((sx(b)-sx(a))||1):0;sl=Math.max(-.12,Math.min(.12,sl));const by=xx=>y1+(xx-sx(a))*sl;
+  let shift=0;G.forEach(i=>{const need=y(N[i].s)+d*20,cur=by(sx(i));shift=d<0?Math.min(shift,need-cur):Math.max(shift,need-cur)});const BY=xx=>by(xx)+shift;
+  G.forEach(i=>{const yy=y(N[i].s);
+   for(let l=bot-2;l>=N[i].s;l-=2)g+=`<line x1="${X[i]-8}" x2="${X[i]+8}" y1="${y(l)}" y2="${y(l)}" stroke="${K}"/>`;
+   for(let l=bot+10;l<=N[i].s;l+=2)g+=`<line x1="${X[i]-8}" x2="${X[i]+8}" y1="${y(l)}" y2="${y(l)}" stroke="${K}"/>`;
+   if(N[i].a)g+=`<text x="${X[i]-15}" y="${yy+5}" font-size="13" font-family="Noto Music,serif" style="font-variant-emoji:text">${ACC[N[i].a]}︎</text>`;
+   g+=`<ellipse cx="${X[i]}" cy="${yy}" rx="5.2" ry="3.9" transform="rotate(-20 ${X[i]} ${yy})"/><line x1="${sx(i)}" x2="${sx(i)}" y1="${yy}" y2="${BY(sx(i))}" stroke="${K}" stroke-width="1.2"/>`;
+   if(D[i]==='8.'){const dy=N[i].s%2===0?yy-3:yy;g+=`<circle cx="${X[i]+9}" cy="${dy}" r="1.7"/>`}
+   const o=-dirOf[i];let ey=yy+o*9;
+   if(has('st',i)){g+=`<circle cx="${X[i]}" cy="${ey}" r="1.7"/>`;ey+=o*7}
+   if(has('ac',i)){g+=`<path d="M${X[i]-5} ${ey-2.5} L${X[i]+5} ${ey} L${X[i]-5} ${ey+2.5}" fill="none" stroke="${K}" stroke-width="1.2"/>`;ey+=o*6}
+   mn=Math.min(mn,yy-6,ey-4,BY(sx(i))-4);mx=Math.max(mx,yy+6,ey+4,BY(sx(i))+4)});
+  if(G.length>1){g+=`<line x1="${sx(a)}" x2="${sx(b)}" y1="${BY(sx(a))}" y2="${BY(sx(b))}" stroke="${K}" stroke-width="3.6"/>`;
+   const o=-d*6;G.forEach((i,j)=>{if(D[i]!=='16')return;const nx=G[j+1],pv=G[j-1];
+    if(nx!==undefined&&D[nx]==='16')g+=`<line x1="${sx(i)}" x2="${sx(nx)}" y1="${BY(sx(i))+o}" y2="${BY(sx(nx))+o}" stroke="${K}" stroke-width="3.6"/>`;
+    else if(!(pv!==undefined&&D[pv]==='16')){const tx=pv!==undefined?sx(i)-8:sx(i)+8;g+=`<line x1="${sx(i)}" x2="${tx}" y1="${BY(sx(i))+o}" y2="${BY(tx)+o}" stroke="${K}" stroke-width="3.6"/>`}})}
+  if(P.tri){const xm=(sx(a)+sx(b))/2,ty=BY(xm)+d*11+(d>0?8:0);g+=`<text x="${xm}" y="${ty}" font-family="Georgia,serif" font-style="italic" font-size="11" text-anchor="middle">3</text>`;mn=Math.min(mn,ty-10);mx=Math.max(mx,ty+2)}});
+ (P.sl||[]).forEach(([a,b])=>{const xa=X[a],xb=X[b];
+  if(b-a>=6){const top=Math.min(...up(a,b).map(i=>Math.min(y(N[i].s),dirOf[i]<0?y(N[i].s)-ST:y(N[i].s))))-8;g+=`<path d="M${xa} ${y(N[a].s)-9} C${xa+20} ${top-12} ${xb-20} ${top-12} ${xb} ${y(N[b].s)-9}" fill="none" stroke="${K}" stroke-width="1.3"/>`;mn=Math.min(mn,top-12);return}
+  const d=dirOf[a],ya=y(N[a].s)-d*7,yb=y(N[b].s)-d*7,ex=(d<0?Math.max(ya,yb):Math.min(ya,yb))-d*7;
+  g+=`<path d="M${xa+1} ${ya} Q${(xa+xb)/2} ${ex-d*4} ${xb-1} ${yb}" fill="none" stroke="${K}" stroke-width="1.3"/>`;mn=Math.min(mn,ex-4);mx=Math.max(mx,ex+4)});
+ return `<svg viewBox="-2 ${mn-4} ${w+4} ${mx-mn+8}" preserveAspectRatio="${al} meet" fill="${K}">${g}</svg>`}
+
+/* data */
+const blank=()=>({id:0,name:'',clef:[],notes:[],modes:[],oct:[],lo:30,hi:40,tempo:[98,120],rng:true,rhy:[],fav:false,pct:0});
+let flows={pre:[
+ {id:1,name:'Major scales, 1 octave',clef:['Treble Clef'],notes:[...NOTES],modes:['Major'],oct:[1],lo:28,hi:40,tempo:[80,100],rng:true,rhy:[0,1,2,3],fav:true,pct:67},
+ {id:2,name:'Circle of fifths warm-up',clef:['Treble Clef'],notes:NOTES.slice(0,6),modes:['Major','Natural Minor'],oct:[1],lo:28,hi:40,tempo:[100,100],rng:false,rhy:[0,1],fav:false,pct:88},
+ {id:3,name:'Harmonic minors',clef:['Treble Clef','Bass Clef'],notes:['A','E','D','G'],modes:['Harmonic Minor'],oct:[1,2],lo:20,hi:44,tempo:[76,96],rng:true,rhy:[1],fav:false,pct:36},
+ {id:4,name:'Melodic minor sprint',clef:['Treble Clef'],notes:['C','G','D','F'],modes:['Melodic Minor'],oct:[2],lo:28,hi:44,tempo:[120,144],rng:true,rhy:[2],fav:false,pct:45},
+ {id:7,name:'Sharp keys climb',clef:['Treble Clef'],notes:['G','D','A','E','B'],modes:['Major'],oct:[2],lo:28,hi:44,tempo:[90,110],rng:true,rhy:[0],fav:false,pct:72},
+ {id:8,name:'Flat keys warm-up',clef:['Treble Clef'],notes:['F','B♭','E♭','A♭'],modes:['Major'],oct:[1],lo:28,hi:40,tempo:[84,84],rng:false,rhy:[1],fav:false,pct:58},
+ {id:9,name:'Bass clef basics',clef:['Bass Clef'],notes:['C','F','G'],modes:['Major','Natural Minor'],oct:[1],lo:14,hi:26,tempo:[70,90],rng:true,rhy:[0],fav:false,pct:91},
+ {id:10,name:'Natural minor tour',clef:['Treble Clef'],notes:['A','E','B','D','G'],modes:['Natural Minor'],oct:[1,2],lo:28,hi:44,tempo:[96,112],rng:true,rhy:[0,2],fav:false,pct:24},
+ {id:11,name:'Staccato speed run',clef:['Treble Clef'],notes:['C','G','F'],modes:['Major'],oct:[2],lo:28,hi:44,tempo:[132,152],rng:true,rhy:[2],fav:false,pct:12},
+ {id:12,name:'Three-octave challenge',clef:['Treble Clef','Bass Clef'],notes:['C','G','D'],modes:['Major','Harmonic Minor'],oct:[3],lo:14,hi:48,tempo:[100,120],rng:true,rhy:[1],fav:false,pct:5},
+ {id:13,name:'Slow and slurred',clef:['Treble Clef'],notes:['E♭','B♭','F'],modes:['Major','Melodic Minor'],oct:[1],lo:28,hi:40,tempo:[60,72],rng:true,rhy:[1],fav:false,pct:63},
+ {id:14,name:'All 12 minors',clef:['Treble Clef'],notes:[...NOTES],modes:['Natural Minor'],oct:[1],lo:28,hi:40,tempo:[90,90],rng:false,rhy:[0],fav:false,pct:31}],
+ saved:[{id:5,name:'Morning warm-up',clef:['Bass Clef'],notes:['F','B♭','C'],modes:['Major'],oct:[1],lo:16,hi:30,tempo:[90,90],rng:false,rhy:[0],fav:false,pct:45}]};
+let nid=20,tab='pre',draft=blank(),step=0,defRange=null;
+
+/* steps */
+const STEPS=[
+ ['Instrument','Select what clef you want to play','clef',['Bass Clef','Treble Clef']],
+ ['Choose your note','Select all that apply','notes',NOTES],
+ ['Choose your mode','Select all that apply','modes',Object.keys(MODES)],
+ ['Choose how many octaves','Select all that apply','oct',[1,2,3]],
+ ['Range','Use the two sliders to select your highest and lowest range'],
+ ['Choose your tempo','Use the slider or input your desired tempo'],
+ ['Rhythm and Articulation','Select all that apply','rhy',PATN],
+ ['Name this Flow','This can be changed later']];
+const chips=(k,opts,cls='')=>opts.map(o=>`<button class="ch ${cls} ${draft[k].includes(o)?'sel':''}" data-k="${k}" data-v="${o}">${k==='oct'?o+' Octave':o}</button>`).join('');
+const allBtn=(k,opts)=>`<button class="all ${opts.every(o=>draft[k].includes(o))?'sel':''}" data-all="${k}">Select All</button>`;
+function renderStep(){const[t,p,k,opts]=STEPS[step];$('#st').textContent=t;$('#sp').textContent=p;
+ $('#dots').innerHTML=STEPS.map((_,i)=>`<i class="${i===step?'on':''}"></i>`).join('');
+ $('#next').innerHTML=step===7?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m4 13 5 5L20 6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>';
+ const b=$('#sb');let h='';
+ if(step===1)h=`<div class="notes">${NOTES.map((n,i)=>`<button class="ch sq ${i===0?'c':i===11?'fs':''} ${draft.notes.includes(n)?'sel':''}" data-k="notes" data-v="${n}">${n.replace('/','<br>/')}</button>`).join('')}</div>`+allBtn(k,opts);
+ else if(k&&step!==6)h=`<div class="row">${chips(k,opts)}</div>`+allBtn(k,opts);
+ else if(step===4)h=rangeUI();
+ else if(step===5)h=tempoUI();
+ else if(step===6)h=`<div class="rh">${PATS.map((P,i)=>`<button class="ro ${draft.rhy.includes(i)?'sel':''}" data-rh="${i}"><i class="rad"></i><span>${P.n}</span><div class="rsv">${patSVG(i)}</div></button>`).join('')}</div><button class="all mini ${PATN.every(x=>draft.rhy.includes(x))?'sel':''}" data-all="rhy">Select All</button>`;
+ else h=`<input class="name" id="nm" placeholder="Enter name..." maxlength="28" value="${draft.name.replace(/"/g,'&quot;')}"><p class="sum">${summary(draft)}</p>`;
+ b.innerHTML=h;if(step===4)bindRange();if(step===5)bindTempo();if(step===7)$('#nm').focus()}
+const summary=f=>`${f.clef.join(' + ')} · ${f.notes.length} note${f.notes.length>1?'s':''} · ${f.modes.join(', ')} · ${f.oct.map(o=>o+' oct').join(', ')} · ${f.rng?f.tempo.join('–'):f.tempo[1]} BPM`;
+$('#sb').addEventListener('click',e=>{const c=e.target.closest('[data-k]'),a=e.target.closest('[data-all]'),r=e.target.closest('[data-rh]');
+ if(c){const k=c.dataset.k,v=k==='oct'?+c.dataset.v:c.dataset.v,s=draft[k];s.includes(v)?s.splice(s.indexOf(v),1):s.push(v);renderStep()}
+ if(a){const k=a.dataset.all,o=STEPS[step][3];draft[k]=o.every(x=>draft[k].includes(x))?[]:[...o];renderStep()}
+ if(r){const i=+r.dataset.rh,s=draft.rhy;s.includes(i)?s.splice(s.indexOf(i),1):s.push(i);r.classList.toggle('sel',s.includes(i));$('#sb .all').classList.toggle('sel',PATN.every(x=>s.includes(x)))}});
+const need=()=>{const k=STEPS[step][2];if(k&&!draft[k].length){$('#sb').classList.remove('shake');void $('#sb').offsetWidth;$('#sb').classList.add('shake');toast('Pick at least one option');return false}return true};
+$('#next').onclick=()=>{if(!need())return;if(step===4&&!defRange){$('#veil').classList.add('on');return}
+ if(step===7){draft.name=$('#nm').value.trim()||'Untitled flow';const L=flows.saved,i=L.findIndex(f=>f.id===draft.id);if(i>=0)L[i]=draft;else{draft.id=nid++;L.unshift(draft)}tab='saved';go('lib');toast('Flow saved');return}
+ step++;renderStep()};
+$('#back').onclick=()=>{if(step===0)go('home');else{step--;renderStep()}};
+$('#pno').onclick=()=>{defRange='skip';$('#veil').classList.remove('on');step++;renderStep()};
+$('#pyes').onclick=()=>{defRange=[draft.lo,draft.hi];$('#veil').classList.remove('on');toast('Default range saved');step++;renderStep()};
+
+/* range */
+const RB=230,STEP_PX=6,clefR=()=>draft.clef.includes('Treble Clef')||!draft.clef.length?'Treble Clef':'Bass Clef';
+function rangeUI(){return `<div class="rng" id="rng"><svg id="rsvg" viewBox="0 0 420 230"></svg><div class="hd lo" id="hlo"></div><div class="hd hi" id="hhi"></div></div><div class="rlab">Lowest <b id="llo"></b> · Highest <b id="lhi"></b></div>`}
+function drawRange(){const clef=clefR(),bot=clef==='Bass Clef'?18:30,cy=115,y=s=>cy-(s-(bot+4))*STEP_PX;let g='';
+ for(let i=0;i<5;i++)g+=`<line x1="70" x2="300" y1="${y(bot+i*2)}" y2="${y(bot+i*2)}" stroke="#111827"/>`;
+ const note=(s,x)=>{let l='';for(let k=bot-2;k>=s;k-=2)l+=`<line x1="${x-16}" x2="${x+16}" y1="${y(k)}" y2="${y(k)}" stroke="#111827"/>`;for(let k=bot+10;k<=s;k+=2)l+=`<line x1="${x-16}" x2="${x+16}" y1="${y(k)}" y2="${y(k)}" stroke="#111827"/>`;return l+`<ellipse cx="${x}" cy="${y(s)}" rx="10" ry="6.5" fill="none" stroke="#111827" stroke-width="3.5"/>`};
+ g+=note(draft.lo,100)+note(draft.hi,268)+`<line x1="110" y1="${y(draft.lo)}" x2="258" y2="${y(draft.hi)}" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 5"/>`;
+ g+=`<text x="${clef==='Bass Clef'?8:4}" y="${clef==='Bass Clef'?y(bot+6)+6:y(bot+2)+16}" font-family="Noto Music,serif" font-size="${clef==='Bass Clef'?46:62}" opacity=".85">${clef==='Bass Clef'?'𝄢':'𝄞'}</text>`;
+ $('#rsvg').innerHTML=g;const pin=(el,s,dir)=>{el.style.top=(y(s)-18)+'px';el.innerHTML=`<svg viewBox="0 0 50 36" width="50" height="36"><path d="${dir?'M0 18 L22 6 A13 13 0 1 1 22 30 Z':'M50 18 L28 6 A13 13 0 1 0 28 30 Z'}" transform="${dir?'':'rotate(180 25 18)'}" fill="#0f172a"/></svg>`};
+ pin($('#hlo'),draft.lo,0);pin($('#hhi'),draft.hi,1);$('#llo').textContent=label(draft.lo);$('#lhi').textContent=label(draft.hi)}
+function bindRange(){const clef=clefR();if(clef==='Bass Clef'&&draft.lo>26){draft.lo=14;draft.hi=26}drawRange();
+ const box=$('#rng'),bot=clef==='Bass Clef'?18:30;
+ [['lo','#hlo'],['hi','#hhi']].forEach(([k,s])=>{const h=$(s);h.onpointerdown=e=>{h.setPointerCapture(e.pointerId);
+  h.onpointermove=ev=>{const r=box.getBoundingClientRect(),py=(ev.clientY-r.top)/r.height*RB;let v=Math.round((bot+4)+(115-py)/STEP_PX);
+   v=Math.max(bot-10,Math.min(bot+18,v));if(k==='lo')v=Math.min(v,draft.hi-1);else v=Math.max(v,draft.lo+1);if(v!==draft[k]){draft[k]=v;defRange=null;drawRange()}};
+  h.onpointerup=()=>{h.onpointermove=null}}})}
+
+/* tempo */
+const MARKS=[['Largo',40,60],['Andante',76,108],['Allegro',120,168],['Presto',168,200]];
+function tempoUI(){return `<label class="toggle">Single <i class="sw ${draft.rng?'on':''}" id="sw" role="switch" tabindex="0"></i> Range</label>
+ <div class="bpms" id="bpms"></div><div class="track" id="trk"><div class="fill" id="fill"></div><div class="th" id="t0"></div><div class="th" id="t1"></div></div>
+ <div class="marks">${MARKS.map(m=>`<button data-m="${m[1]},${m[2]}">${m[0]}<small>${m[1]}-${m[2]} BPM</small></button>`).join('')}</div>`}
+const pct=v=>(v-40)/160*100;
+function drawTempo(){const[a,b]=draft.tempo;$('#t0').style.display=draft.rng?'':'none';$('#t0').style.left=pct(a)+'%';$('#t1').style.left=pct(b)+'%';
+ const f=$('#fill');f.style.left=(draft.rng?pct(a):0)+'%';f.style.width=(draft.rng?pct(b)-pct(a):pct(b))+'%';
+ $('#bpms').innerHTML=(draft.rng?[a,b]:[b]).map(v=>`<div class="bpm">BPM<b>${v}</b></div>`).join('')}
+function bindTempo(){drawTempo();const trk=$('#trk');
+ const tog=()=>{draft.rng=!draft.rng;$('#sw').classList.toggle('on',draft.rng);if(draft.rng&&draft.tempo[0]>=draft.tempo[1])draft.tempo[0]=Math.max(40,draft.tempo[1]-20);drawTempo()};
+ $('#sw').onclick=tog;$('#sw').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();tog()}};
+ [0,1].forEach(i=>{const t=$('#t'+i);t.onpointerdown=e=>{t.setPointerCapture(e.pointerId);t.onpointermove=ev=>{const r=trk.getBoundingClientRect();let v=Math.round(40+Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))*160);
+  if(draft.rng)v=i?Math.max(v,draft.tempo[0]+1):Math.min(v,draft.tempo[1]-1);draft.tempo[i]=v;drawTempo()};t.onpointerup=()=>{t.onpointermove=null}}});
+ $$('.marks button').forEach(m=>m.onclick=()=>{const[a,b]=m.dataset.m.split(',').map(Number);draft.tempo=draft.rng?[a,b]:[draft.tempo[0],Math.round((a+b)/2)];drawTempo()})}
+
+/* library */
+const star='<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3 6.6 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.2l1.4-7L2 9.4l7-.8z"/></svg>';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderLib(){$$('.tab').forEach(t=>t.classList.toggle('on',t.dataset.tab===tab));const L=[...flows[tab]].sort((a,b)=>b.fav-a.fav);
+ $('#lst').innerHTML=L.length?L.map(f=>`<div class="card"><h3 title="${esc(f.name)}">${esc(f.name)}</h3><button class="star ${f.fav?'on':''}" data-fav="${f.id}" aria-label="Favourite">${star}</button>
+ <div class="bar"><i style="width:${f.pct}%"></i><span>${f.pct}%</span></div><div class="row"><button class="play" data-play="${f.id}">Play Flow</button><button class="edit" data-edit="${f.id}">Edit Flow</button></div></div>`).join(''):'<p class="empty">No saved flows yet. Create one from the home screen.</p>'}
+$$('.tab').forEach(t=>t.onclick=()=>{tab=t.dataset.tab;renderLib()});
+const find=id=>[...flows.pre,...flows.saved].find(f=>f.id===+id);
+$('#lst').addEventListener('click',e=>{const f=e.target.closest('[data-fav]'),p=e.target.closest('[data-play]'),d=e.target.closest('[data-edit]');
+ if(f){const x=find(f.dataset.fav);x.fav=!x.fav;renderLib()}
+ if(p)startPlay(find(p.dataset.play));
+ if(d){const x=find(d.dataset.edit);go('create');draft=tab==='pre'?{...structuredClone(x),id:0,name:x.name+' (copy)'}:structuredClone(x);defRange='skip';renderStep()}});
+
+/* practice */
+let flow,queue,qi,scores,noteOn=false;
+function startPlay(f){flow=f;const items=[];f.notes.forEach(n=>f.modes.forEach(m=>items.push({n,m,o:f.oct[Math.floor(Math.random()*f.oct.length)],c:f.clef[Math.floor(Math.random()*f.clef.length)]||'Treble Clef',r:f.rhy.length?f.rhy[Math.floor(Math.random()*f.rhy.length)]:0})));
+ queue=items.sort(()=>Math.random()-.5).slice(0,6);qi=0;boost=0;scores=[];noteOn=false;$('#tNote').classList.remove('on');go('play');showItem()}
+function showItem(){const it=queue[qi],sc=scale(it.n,it.m,it.o,it.c);$('.ptop').classList.toggle('gone',qi>0);
+ $('#pnote').textContent=SPELL[it.n][0]+' '+it.m.replace('Natural ','');$('#poct').textContent=it.o+' Octave'+(it.o>1?'s':'');
+ $('#pstart').innerHTML=staff([sc[0]],{w:96,clef:it.c,pad:44});
+ $('#prh').innerHTML=patSVG(it.r,it.n,it.m,it.c,'xMidYMid');
+ const asc=sc,des=[...sc].reverse().slice(1);$('#pfull').innerHTML=staff([...asc,...des],{w:640,clef:it.c,pad:52,per:asc.length+des.length>16?Math.ceil((asc.length+des.length)/Math.ceil((asc.length+des.length)/15)):0,beam:1});
+ $('#pc').classList.toggle('nt',noteOn);$('#cnt').textContent=`${qi+1} / ${queue.length}`;$('#pbar').style.width=(qi/queue.length*100)+'%';if(drone){stopDrone();startDrone()}}
+const FB=[['Let’s try it again','#9ca3af','#fff'],['Alright, let’s try something else','#ef4444','#fff'],['Okay, here’s a challenge','#fbbf24','#1f2937'],['Turning it up!','#10b981','#fff']];
+let fbT=0,boost=0;
+function feedback(r,btn){const f=$('#fb'),[t,bg,fg]=FB[r];$('#fbt').textContent=t;f.style.background=bg;f.style.color=fg;
+ const sr=$('#scr').getBoundingClientRect(),br=btn.getBoundingClientRect(),k=sr.width/852;f.style.setProperty('--dx',((br.left+br.width/2-sr.left)/k-426)+'px');
+ f.className='fb';void f.offsetWidth;f.classList.add('show');clearTimeout(fbT);fbT=setTimeout(()=>f.className='fb',2200)}
+const closeFb=()=>{const f=$('#fb');if(!f.classList.contains('show'))return;clearTimeout(fbT);f.className='fb';void f.offsetWidth;f.classList.add('bye');fbT=setTimeout(()=>f.className='fb',400)};
+$('#fb').onclick=closeFb;
+$$('.rate').forEach(b=>b.onclick=()=>{const r=+b.dataset.r,it=queue[qi];scores.push([10,40,75,100][r]);
+ if(r===0&&queue.length<14)queue.splice(qi+1,0,{...it});            /* again: same scale straight away */
+ if(r===1&&queue.length<14)queue.push({...it});                     /* hard: move on, come back later */
+ if(r===2&&queue[qi+1])queue[qi+1].o=Math.max(...flow.oct);          /* good: next one at the most octaves */
+ if(r===3){boost+=8;if(metro){$('#tMetro').click();$('#tMetro').click()}} /* easy: metronome speeds up */
+ qi++;
+ if(qi>=queue.length){const p=Math.round(scores.reduce((a,b)=>a+b,0)/scores.length);flow.pct=Math.round((flow.pct+p)/2);$('#pbar').style.width='100%';stopAudio();feedback(r,b);$('#dbar').style.width=p+'%';$('#dpct').textContent=p+'%';go('done')}else{feedback(r,b);showItem()}});
+$('#restart').onclick=()=>startPlay(flow);
+$('#tNote').onclick=()=>{noteOn=!noteOn;$('#tNote').classList.toggle('on',noteOn);$('#pc').classList.toggle('nt',noteOn)};
+
+/* audio */
+let ac,metro=0,drone=null;
+const ctx=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();return ac}catch(e){return null}};
+function click(acc){const a=ctx();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.frequency.value=acc?1500:1000;g.gain.setValueAtTime(.25,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.06);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.07);
+ const t=$('#tMetro');t.classList.add('beat');setTimeout(()=>t.classList.remove('beat'),90)}
+function startDrone(){const a=ctx();if(!a)return;const f=scale(queue[qi].n,'Major',1,queue[qi].c)[0].f;const o=a.createOscillator(),o2=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.value=f/2;o2.type='sine';o2.frequency.value=f*.75;g.gain.value=0;g.gain.linearRampToValueAtTime(.09,a.currentTime+.4);o.connect(g);o2.connect(g);g.connect(a.destination);o.start();o2.start();drone={o,o2,g}}
+function stopDrone(){if(!drone)return;const{o,o2,g}=drone;try{g.gain.linearRampToValueAtTime(0,ac.currentTime+.2);o.stop(ac.currentTime+.25);o2.stop(ac.currentTime+.25)}catch(e){}drone=null}
+function stopAudio(){clearInterval(metro);metro=0;stopDrone();$('#tMetro')?.classList.remove('on');$('#tDrone')?.classList.remove('on')}
+$('#tMetro').onclick=()=>{if(metro){clearInterval(metro);metro=0;$('#tMetro').classList.remove('on');return}const bpm=(flow.rng?Math.round((flow.tempo[0]+flow.tempo[1])/2):flow.tempo[1])+boost;let n=0;click(1);metro=setInterval(()=>click(++n%4===0),60000/bpm);$('#tMetro').classList.add('on');toast(bpm+' BPM')};
+$('#tDrone').onclick=()=>{if(drone){stopDrone();$('#tDrone').classList.remove('on')}else{startDrone();$('#tDrone').classList.add('on')}};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeFb();if(cur==='play'&&'1234'.includes(e.key))$$('.rate')[+e.key-1].click();if(cur==='create'&&e.key==='Enter'&&step===7)$('#next').click()});
+}
+</script>
+</body>
+</html>
